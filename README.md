@@ -42,6 +42,31 @@ pnpm dev
 
 演示账号：`demo@example.com` / `grammar-pool-demo`。
 
+## 在 VS Code 里启动
+
+`.vscode/` 里配好了任务和调试配置，`Cmd+Shift+P` → `Tasks: Run Task`：
+
+| 任务                                  | 做什么                                                       |
+| ------------------------------------- | ------------------------------------------------------------ |
+| `dev`                                 | 只启动前端（Vite，:5173）。也是默认的构建任务，`Cmd+Shift+B` |
+| `dev: 后端`                           | 在 `../grammar-pool` 起数据库容器、跑迁移、启动 API（:3000） |
+| `dev: 全部`                           | 并行起两个，各占一个终端                                     |
+| `test` / `test: 监视`                 | 跑测试 / 改动时自动重跑                                      |
+| `build` / `lint` / `format` / `check` | 各自对应的命令                                               |
+
+调试（`Cmd+Shift+D`）：
+
+| 配置               | 做什么                                     |
+| ------------------ | ------------------------------------------ |
+| 调试前端（Chrome） | 起前端并用 Chrome 打开，断点直接落在源码上 |
+| 调试后端 API       | 用 Nest 的 watch 模式起后端，断点可用      |
+| 调试 Vitest        | 调试当前打开的测试文件                     |
+| 调试前后端         | 上面两个的组合，先自动起两个服务           |
+
+三个就绪信号是按真实输出写的（Vite 的 `ready in`、Nest 的 `Nest application successfully started`），所以 `dev: 全部` 会等两边都起来才算就绪。
+
+`.vscode/tasks.json`、`launch.json`、`extensions.json` 在版本库里，个人的 `settings.json` 不在。
+
 ## 常用命令
 
 | 命令                     | 作用                    |
