@@ -1,0 +1,130 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "dev",
+      "detail": "启动 Vite 开发服务器（http://localhost:5173）",
+      "type": "shell",
+      "command": "pnpm dev",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "fileLocation": ["absolute"],
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".*",
+          "endsPattern": ".*ready in.*"
+        }
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "clear": true,
+        "reveal": "always"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "dev: 后端",
+      "detail": "在 ../grammar-pool 起数据库容器、跑迁移、启动 API（:3000）",
+      "type": "shell",
+      "command": "pnpm dev",
+      "options": {
+        "cwd": "${workspaceFolder}/../grammar-pool"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "nest",
+        "fileLocation": ["absolute"],
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".*",
+          "endsPattern": ".*Nest application successfully started.*"
+        }
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "clear": true,
+        "reveal": "always"
+      }
+    },
+    {
+      "label": "dev: 全部",
+      "detail": "同时启动后端和前端，两个终端各一个",
+      "type": "shell",
+      "command": "echo 前后端都在启动中…",
+      "dependsOn": ["dev: 后端", "dev"],
+      "dependsOrder": "parallel",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated",
+        "clear": true,
+        "reveal": "always"
+      }
+    },
+    {
+      "label": "install",
+      "detail": "装依赖",
+      "type": "shell",
+      "command": "pnpm install",
+      "problemMatcher": []
+    },
+    {
+      "label": "test",
+      "detail": "跑测试",
+      "type": "shell",
+      "command": "pnpm test",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "test: 监视",
+      "detail": "跑测试并在改动时重跑",
+      "type": "shell",
+      "command": "pnpm test:watch",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated",
+        "clear": true,
+        "reveal": "always"
+      }
+    },
+    {
+      "label": "build",
+      "detail": "类型检查并打出生产构建",
+      "type": "shell",
+      "command": "pnpm build",
+      "group": "build",
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "lint",
+      "detail": "代码规范检查",
+      "type": "shell",
+      "command": "pnpm lint",
+      "problemMatcher": []
+    },
+    {
+      "label": "format",
+      "detail": "格式化",
+      "type": "shell",
+      "command": "pnpm format",
+      "problemMatcher": []
+    },
+    {
+      "label": "check",
+      "detail": "类型检查 + 代码规范 + 测试，一次跑完",
+      "type": "shell",
+      "command": "pnpm typecheck && pnpm lint && pnpm test",
+      "problemMatcher": []
+    }
+  ]
+}

@@ -11,7 +11,11 @@ lerna-debug.log*
 Thumbs.db
 
 # The editors
-.vscode/
+# The shared configuration is in the repository; the personal settings are not.
+.vscode/*
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
 .idea/
 *.swp
 *.swo

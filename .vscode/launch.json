@@ -1,0 +1,45 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "chrome",
+      "request": "launch",
+      "name": "调试前端（Chrome）",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/src",
+      "sourceMaps": true,
+      "preLaunchTask": "dev"
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "调试后端 API",
+      "runtimeExecutable": "node",
+      "program": "${workspaceFolder}/../grammar-pool/node_modules/@nestjs/cli/bin/nest.js",
+      "args": ["start", "--watch"],
+      "cwd": "${workspaceFolder}/../grammar-pool",
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "调试 Vitest（当前文件）",
+      "runtimeExecutable": "node",
+      "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+      "args": ["run", "${file}", "--reporter=verbose"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ],
+  "compounds": [
+    {
+      "name": "调试前后端",
+      "configurations": ["调试前端（Chrome）", "调试后端 API"],
+      "preLaunchTask": "dev: 全部",
+      "stopAll": true
+    }
+  ]
+}
