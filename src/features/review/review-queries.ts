@@ -1,21 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { ReviewRating } from '@/api/types';
+import type { EntryKind, ReviewRating } from '@/api/types';
 import { reviewApi } from '@/api/review';
 
 export const reviewKeys = {
   all: ['review'] as const,
-  queue: (limit: number) => [...reviewKeys.all, 'queue', limit] as const,
+  queue: (limit: number, kind?: EntryKind) => [...reviewKeys.all, 'queue', limit, kind] as const,
 };
 
 /**
  * The cards to review now. The queue changes with every review, so it is
- * always asked for again when the page is opened.
+ * always asked for again when the page is opened. The kind limits the queue
+ * to the grammar points or to the expressions.
  */
-export function useReviewQueue(limit = 20) {
+export function useReviewQueue(limit = 20, kind?: EntryKind) {
   return useQuery({
-    queryKey: reviewKeys.queue(limit),
-    queryFn: () => reviewApi.queue(limit),
+    queryKey: reviewKeys.queue(limit, kind),
+    queryFn: () => reviewApi.queue(limit, kind),
     staleTime: 0,
     refetchOnMount: 'always',
   });

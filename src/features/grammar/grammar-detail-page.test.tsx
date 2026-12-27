@@ -22,6 +22,7 @@ afterAll(() => server.close());
 
 const item = {
   id: 'item-1',
+  kind: 'GRAMMAR' as const,
   title: '现在完成时',
   category: '时态',
   tags: ['since'],
@@ -163,5 +164,39 @@ describe('语法条目详情', () => {
     await waitFor(() => {
       expect(deleted).toBe(true);
     });
+  });
+
+  it('turns an example into an expression of its own', async () => {
+    let body: Record<string, unknown> | null = null;
+    server.use(
+      http.get('/api/v1/grammar-items/item-1', () => HttpResponse.json(item)),
+      http.get('/api/v1/grammar-items/item-2', () =>
+        HttpResponse.json({ ...item, id: 'item-2', kind: 'EXPRESSION' }),
+      ),
+      http.post('/api/v1/grammar-items', async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...item, id: 'item-2', kind: 'EXPRESSION' }, { status: 201 });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(await screen.findByRole('button', { name: '创建表达条目' }));
+
+    await waitFor(() => {
+      expect(body).not.toBeNull();
+    });
+
+    const sent = body as unknown as Record<string, unknown>;
+    expect(sent.kind).toBe('EXPRESSION');
+    expect(sent.title).toBe('I have been here.');
+    expect(sent.summary).toBe('我一直在这儿。');
+    expect(sent.category).toBe('时态');
+    expect(sent.tags).toEqual(['since']);
+    expect(sent.addToReview).toBe(true);
+    expect(sent.examples).toEqual([
+      { sentence: 'I have been here.', translation: '我一直在这儿。', note: '注意现在时' },
+    ]);
   });
 });

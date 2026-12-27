@@ -38,6 +38,16 @@ export const GrammarSource = {
 } as const;
 export type GrammarSource = (typeof GrammarSource)[keyof typeof GrammarSource];
 
+/**
+ * The two shapes an entry can have: a grammar point with a long explanation,
+ * or an expression with only its English and its Chinese.
+ */
+export const EntryKind = {
+  GRAMMAR: 'GRAMMAR',
+  EXPRESSION: 'EXPRESSION',
+} as const;
+export type EntryKind = (typeof EntryKind)[keyof typeof EntryKind];
+
 export const ExerciseType = {
   CLOZE: 'CLOZE',
   CHOICE: 'CHOICE',
@@ -87,6 +97,7 @@ export interface ReviewCardBrief {
 
 export interface GrammarItem {
   id: string;
+  kind: EntryKind;
   title: string;
   category: string;
   tags: string[];
@@ -112,6 +123,7 @@ export interface FacetCount {
 export interface GrammarFacets {
   categories: FacetCount[];
   tags: FacetCount[];
+  kinds: FacetCount[];
 }
 
 export interface ImportFailure {
@@ -141,6 +153,7 @@ export interface ReviewCard {
 
 export interface ReviewGrammarItem {
   id: string;
+  kind: EntryKind;
   title: string;
   category: string;
   tags: string[];

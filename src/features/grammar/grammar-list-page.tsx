@@ -19,7 +19,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import { GrammarFilterBar } from './grammar-filter-bar';
 import { useGrammarItems } from './grammar-queries';
 import { ImportExportActions } from './import-export-actions';
-import { CardStatusBadge, DifficultyBadge, SourceBadge } from './parts';
+import { CardStatusBadge, DifficultyBadge, KindBadge, SourceBadge } from './parts';
 
 const PAGE_SIZES = [20, 50, 100];
 
@@ -33,6 +33,7 @@ function readQuery(searchParams: URLSearchParams): ListGrammarItemsQuery {
 
   const source = searchParams.get('source');
   const sort = searchParams.get('sort');
+  const kind = searchParams.get('kind');
 
   return {
     page: number('page') ?? 1,
@@ -42,6 +43,7 @@ function readQuery(searchParams: URLSearchParams): ListGrammarItemsQuery {
     tag: searchParams.get('tag') || undefined,
     difficulty: number('difficulty'),
     source: source === 'MANUAL' || source === 'AI_ASSISTED' ? source : undefined,
+    kind: kind === 'GRAMMAR' || kind === 'EXPRESSION' ? kind : undefined,
     sort: sort === 'oldest' || sort === 'title' ? sort : 'newest',
   };
 }
@@ -137,6 +139,7 @@ export function GrammarListPage() {
                     {item.title}
                   </Link>
                   <div className="flex flex-wrap items-center gap-1.5">
+                    <KindBadge kind={item.kind} />
                     <Badgeish>{item.category}</Badgeish>
                     <DifficultyBadge difficulty={item.difficulty} />
                     <SourceBadge source={item.source} />

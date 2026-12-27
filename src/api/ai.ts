@@ -1,4 +1,4 @@
-import type { AnswerCheck, ExerciseDraft, GrammarSuggestion } from './types';
+import type { AnswerCheck, EntryKind, ExerciseDraft, GrammarSuggestion } from './types';
 
 import { AI_TIMEOUT_MS, request } from '@/lib/api-client';
 
@@ -12,7 +12,7 @@ const aiOptions = { timeoutMs: AI_TIMEOUT_MS } as const;
 export const aiApi = {
   /** A draft of a grammar item. Nothing is saved. */
   suggestGrammar(
-    input: { title: string; notes?: string },
+    input: { title: string; notes?: string; kind?: EntryKind },
     signal?: AbortSignal,
   ): Promise<GrammarSuggestion> {
     return request<GrammarSuggestion>('/ai/grammar-suggestions', {

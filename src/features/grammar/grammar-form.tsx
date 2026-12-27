@@ -1,14 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Plus, Sparkles, Trash2, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { EntryKind } from '@/api/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   Select,
   SelectContent,
@@ -22,7 +24,7 @@ import { AiPending } from '@/features/ai/ai-pending';
 import { useElapsed } from '@/features/ai/use-elapsed';
 import { errorMessage, isAbortError } from '@/lib/api-error';
 
-import { grammarFormSchema, type GrammarFormValues } from './grammar-schema';
+import { grammarFormSchema, type GrammarFormInput, type GrammarFormValues } from './grammar-schema';
 
 const DIFFICULTIES = [
   { value: '1', label: '1 · 入门' },
@@ -31,6 +33,63 @@ const DIFFICULTIES = [
   { value: '4', label: '4 · 较难' },
   { value: '5', label: '5 · 高级' },
 ];
+
+/** The same scale, read as how well the learner knows the expression. */
+const PROFICIENCIES = [
+  { value: '1', label: '1 · 生疏' },
+  { value: '2', label: '2 · 一般' },
+  { value: '3', label: '3 · 熟悉' },
+  { value: '4', label: '4 · 熟练' },
+  { value: '5', label: '5 · 精通' },
+];
+
+/** What the fields of a kind are called, and what they are for. */
+const KIND_COPY: Record<
+  EntryKind,
+  {
+    titleLabel: string;
+    titlePlaceholder: string;
+    titleHint: string;
+    categoryLabel: string;
+    categoryPlaceholder: string;
+    summaryLabel: string;
+    summaryPlaceholder: string;
+    explanationLabel: string;
+    explanationPlaceholder: string;
+    usageLabel: string;
+    usagePlaceholder: string;
+    difficultyLabel: string;
+  }
+> = {
+  GRAMMAR: {
+    titleLabel: '标题',
+    titlePlaceholder: '例如：现在完成时',
+    titleHint: '规则名',
+    categoryLabel: '分类',
+    categoryPlaceholder: '例如：时态',
+    summaryLabel: '摘要',
+    summaryPlaceholder: '一句话说明这个语法点是什么、什么时候用',
+    explanationLabel: '讲解（Markdown）',
+    explanationPlaceholder: '这个结构是什么意思、怎么构成、和哪些形式容易混。\n\n支持 Markdown。',
+    usageLabel: '用法说明（Markdown，可选）',
+    usagePlaceholder: '语体、时间标志、固定搭配、不要这样用。',
+    difficultyLabel: '难度',
+  },
+  EXPRESSION: {
+    titleLabel: '英文表达',
+    titlePlaceholder: '例如：take ... into account',
+    titleHint: '搭配或短句本身',
+    categoryLabel: '分类',
+    categoryPlaceholder: '例如：搭配 / 短语 / 短句 / 口语 / 写作',
+    summaryLabel: '中文释义',
+    summaryPlaceholder: '一句话写出这个表达的意思，例如：把……考虑在内',
+    explanationLabel: '补充讲解（Markdown，可选）',
+    explanationPlaceholder: '这个表达的来源、用法细节。\n\n可以留空。',
+    usageLabel: '搭配说明（Markdown，可选）',
+    usagePlaceholder: '语域、近义辨析、常见搭配。',
+    difficultyLabel: '熟练度',
+  },
+};
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
@@ -108,6 +167,42 @@ function TagInput({
 }
 
 /**
+ * A section that can be folded away. The fields inside stay mounted, so a
+ * value that was typed before folding is still there.
+ */
+function FoldableCard({
+  title,
+  hint,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  hint: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
+        <div>
+          <CardTitle className="text-base">{title}</CardTitle>
+          <p className="text-sm text-muted-foreground">{hint}</p>
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={onToggle}>
+          {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+          {open ? '收起' : '展开'}
+        </Button>
+      </CardHeader>
+      <CardContent hidden={!open} className="flex flex-col gap-4">
+        {children}
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
  * The form of a grammar item. It is used both to create one and to change
  * one; the two differ only in what is sent to the API.
  */
@@ -119,14 +214,20 @@ export function GrammarForm({
   busy,
   error,
   showAddToReview = false,
+  allowContinue = false,
+  resetToken = 0,
 }: {
   defaultValues: GrammarFormValues;
   submitLabel: string;
-  onSubmit: (values: GrammarFormValues) => void;
+  onSubmit: (values: GrammarFormValues, options: { continueEntry: boolean }) => void;
   onCancel: () => void;
   busy: boolean;
   error?: string;
   showAddToReview?: boolean;
+  /** Whether the entry can be saved again right away, for the next one. */
+  allowContinue?: boolean;
+  /** Bumped by the page when a save went through, to clear the fields. */
+  resetToken?: number;
 }) {
   const {
     register,
@@ -138,7 +239,7 @@ export function GrammarForm({
     reset,
     watch,
     formState: { errors },
-  } = useForm<GrammarFormValues>({
+  } = useForm<GrammarFormInput, unknown, GrammarFormValues>({
     resolver: zodResolver(grammarFormSchema),
     defaultValues,
   });
@@ -147,10 +248,49 @@ export function GrammarForm({
   const pitfalls = useFieldArray({ control, name: 'pitfalls' });
   const tags = watch('tags');
   const difficulty = watch('difficulty');
+  const kind = watch('kind') ?? EntryKind.GRAMMAR;
+  const isExpression = kind === EntryKind.EXPRESSION;
+  const copy = KIND_COPY[kind];
+
+  // The sections an expression does not need are folded away by default.
+  const [explanationOpen, setExplanationOpen] = useState(false);
+  const [examplesOpen, setExamplesOpen] = useState(false);
+
+  // Whether the next save keeps the form open for the next entry.
+  const continueRef = useRef(false);
 
   const draft = useSuggestGrammar();
   const draftController = useRef<AbortController | null>(null);
   const draftSeconds = useElapsed(draft.isPending);
+
+  // The page tells the form that a save went through: the fields of the
+  // entry that was saved are cleared, the kind and the category stay.
+  const lastResetToken = useRef(resetToken);
+  useEffect(() => {
+    if (resetToken === lastResetToken.current) return;
+    lastResetToken.current = resetToken;
+    reset({
+      ...getValues(),
+      title: '',
+      summary: '',
+      explanation: '',
+      examples: [],
+    });
+  }, [getValues, reset, resetToken]);
+
+  // The kind decides what the fields are called and what they mean. What
+  // the learner has filled in stays.
+  const changeKind = (next: EntryKind) => {
+    setValue('kind', next, { shouldDirty: true, shouldValidate: true });
+    const category = getValues('category');
+    if (next === EntryKind.EXPRESSION && !category) {
+      setValue('category', '搭配');
+    }
+    if (next === EntryKind.GRAMMAR && category === '搭配') {
+      // The default of the other kind is not a grammar category.
+      setValue('category', '');
+    }
+  };
 
   // The model drafts the item from its title. The draft is not saved: the
   // learner edits it and saves it as an item of their own.
@@ -164,10 +304,11 @@ export function GrammarForm({
 
     draftController.current = new AbortController();
     draft.mutate(
-      { title, signal: draftController.current.signal },
+      { title, kind, signal: draftController.current.signal },
       {
         onSuccess: (suggestion) => {
           reset({
+            ...getValues(),
             title,
             category: suggestion.category,
             tags: suggestion.tags,
@@ -185,7 +326,6 @@ export function GrammarForm({
               correct: pitfall.correct,
               explanation: pitfall.explanation ?? '',
             })),
-            addToReview: getValues('addToReview'),
           });
           toast.success('草稿已经填好了，改完再保存');
         },
@@ -197,21 +337,67 @@ export function GrammarForm({
     );
   };
 
+  const submit = (values: GrammarFormValues) => {
+    const continueEntry = continueRef.current;
+    continueRef.current = false;
+    onSubmit(values, { continueEntry });
+  };
+
+  const saveAndContinue = () => {
+    continueRef.current = true;
+    void handleSubmit(submit)();
+  };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
+    <form
+      onSubmit={handleSubmit(submit, () => (continueRef.current = false))}
+      className="flex flex-col gap-6"
+      noValidate
+    >
       <Card>
         <CardHeader>
           <CardTitle className="text-base">基本信息</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="title">标题</Label>
+            <Label>类型</Label>
+            <RadioGroup
+              value={kind}
+              onValueChange={(value) => changeKind(value as EntryKind)}
+              className="flex flex-wrap gap-4"
+            >
+              <div className="flex items-center gap-2">
+                <RadioGroupItem value={EntryKind.GRAMMAR} aria-labelledby="kind-label-grammar" />
+                <span id="kind-label-grammar" className="text-sm">
+                  语法点
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <RadioGroupItem
+                  value={EntryKind.EXPRESSION}
+                  aria-labelledby="kind-label-expression"
+                />
+                <span id="kind-label-expression" className="text-sm">
+                  表达
+                </span>
+              </div>
+            </RadioGroup>
+            <p className="text-xs text-muted-foreground">
+              {isExpression
+                ? '表达：只填英文表达和中文释义就能保存，其余的可以以后再补。'
+                : '语法点：标题写规则名，讲解必填。'}
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="title">{copy.titleLabel}</Label>
             <Input
               id="title"
-              placeholder="例如：现在完成时"
+              placeholder={copy.titlePlaceholder}
               {...register('title')}
               aria-invalid={Boolean(errors.title)}
             />
+            <p className="text-xs text-muted-foreground">{copy.titleHint}</p>
             <FieldError message={errors.title?.message} />
           </div>
 
@@ -244,10 +430,10 @@ export function GrammarForm({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="category">分类</Label>
+              <Label htmlFor="category">{copy.categoryLabel}</Label>
               <Input
                 id="category"
-                placeholder="例如：时态"
+                placeholder={copy.categoryPlaceholder}
                 {...register('category')}
                 aria-invalid={Boolean(errors.category)}
               />
@@ -255,7 +441,7 @@ export function GrammarForm({
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="difficulty">难度</Label>
+              <Label htmlFor="difficulty">{copy.difficultyLabel}</Label>
               <Select
                 value={String(difficulty)}
                 onValueChange={(value) =>
@@ -266,7 +452,7 @@ export function GrammarForm({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {DIFFICULTIES.map((item) => (
+                  {(isExpression ? PROFICIENCIES : DIFFICULTIES).map((item) => (
                     <SelectItem key={item.value} value={item.value}>
                       {item.label}
                     </SelectItem>
@@ -286,11 +472,11 @@ export function GrammarForm({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="summary">摘要</Label>
+            <Label htmlFor="summary">{copy.summaryLabel}</Label>
             <Textarea
               id="summary"
               rows={2}
-              placeholder="一句话说明这个语法点是什么、什么时候用"
+              placeholder={copy.summaryPlaceholder}
               {...register('summary')}
               aria-invalid={Boolean(errors.summary)}
             />
@@ -299,17 +485,19 @@ export function GrammarForm({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">讲解</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+      {isExpression ? (
+        <FoldableCard
+          title="补充讲解"
+          hint="可以留空"
+          open={explanationOpen}
+          onToggle={() => setExplanationOpen((value) => !value)}
+        >
           <div className="flex flex-col gap-2">
-            <Label htmlFor="explanation">讲解（Markdown）</Label>
+            <Label htmlFor="explanation">{copy.explanationLabel}</Label>
             <Textarea
               id="explanation"
-              rows={12}
-              placeholder={'这个结构是什么意思、怎么构成、和哪些形式容易混。\n\n支持 Markdown。'}
+              rows={8}
+              placeholder={copy.explanationPlaceholder}
               className="font-mono text-sm"
               {...register('explanation')}
               aria-invalid={Boolean(errors.explanation)}
@@ -318,25 +506,60 @@ export function GrammarForm({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="usageNotes">用法说明（Markdown，可选）</Label>
+            <Label htmlFor="usageNotes">{copy.usageLabel}</Label>
             <Textarea
               id="usageNotes"
-              rows={6}
-              placeholder={'语体、时间标志、固定搭配、不要这样用。'}
+              rows={5}
+              placeholder={copy.usagePlaceholder}
               className="font-mono text-sm"
               {...register('usageNotes')}
               aria-invalid={Boolean(errors.usageNotes)}
             />
             <FieldError message={errors.usageNotes?.message} />
           </div>
-        </CardContent>
-      </Card>
+        </FoldableCard>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">讲解</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="explanation">{copy.explanationLabel}</Label>
+              <Textarea
+                id="explanation"
+                rows={12}
+                placeholder={copy.explanationPlaceholder}
+                className="font-mono text-sm"
+                {...register('explanation')}
+                aria-invalid={Boolean(errors.explanation)}
+              />
+              <FieldError message={errors.explanation?.message} />
+            </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">例句</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="usageNotes">{copy.usageLabel}</Label>
+              <Textarea
+                id="usageNotes"
+                rows={6}
+                placeholder={copy.usagePlaceholder}
+                className="font-mono text-sm"
+                {...register('usageNotes')}
+                aria-invalid={Boolean(errors.usageNotes)}
+              />
+              <FieldError message={errors.usageNotes?.message} />
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {isExpression ? (
+        <FoldableCard
+          title="例句"
+          hint="1~3 条就够"
+          open={examplesOpen}
+          onToggle={() => setExamplesOpen((value) => !value)}
+        >
           {examples.fields.length === 0 && (
             <p className="text-sm text-muted-foreground">还没有例句。</p>
           )}
@@ -371,8 +594,50 @@ export function GrammarForm({
             <Plus className="size-4" />
             添加例句
           </Button>
-        </CardContent>
-      </Card>
+        </FoldableCard>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">例句</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {examples.fields.length === 0 && (
+              <p className="text-sm text-muted-foreground">还没有例句。</p>
+            )}
+
+            {examples.fields.map((field, index) => (
+              <div key={field.id} className="flex flex-col gap-2 rounded-lg border p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">例句 {index + 1}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => examples.remove(index)}
+                    aria-label={`删除例句 ${index + 1}`}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+                <Input placeholder="英文句子" {...register(`examples.${index}.sentence`)} />
+                <FieldError message={errors.examples?.[index]?.sentence?.message} />
+                <Input placeholder="中文翻译" {...register(`examples.${index}.translation`)} />
+                <FieldError message={errors.examples?.[index]?.translation?.message} />
+                <Input placeholder="备注（可选）" {...register(`examples.${index}.note`)} />
+              </div>
+            ))}
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => examples.append({ sentence: '', translation: '', note: '' })}
+            >
+              <Plus className="size-4" />
+              添加例句
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -437,10 +702,15 @@ export function GrammarForm({
         )}
 
         {error && <p className="text-sm text-destructive">{error}</p>}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
             取消
           </Button>
+          {allowContinue && isExpression && (
+            <Button type="button" variant="outline" onClick={saveAndContinue} disabled={busy}>
+              保存并继续录入
+            </Button>
+          )}
           <Button type="submit" disabled={busy}>
             {busy ? '保存中…' : submitLabel}
           </Button>

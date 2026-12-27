@@ -1,9 +1,10 @@
-import type { GrammarFacets, GrammarItem, ImportResult, Page } from './types';
+import type { EntryKind, GrammarFacets, GrammarItem, ImportResult, Page } from './types';
 
 import { rawRequest, request } from '@/lib/api-client';
 import { buildMultipartBody } from '@/lib/multipart';
 
 export interface GrammarContentInput {
+  kind: EntryKind;
   title: string;
   category: string;
   tags: string[];
@@ -34,6 +35,7 @@ export type ListGrammarItemsQuery = {
   keyword?: string;
   difficulty?: number;
   source?: 'MANUAL' | 'AI_ASSISTED';
+  kind?: EntryKind;
   sort?: 'newest' | 'oldest' | 'title';
 };
 

@@ -2,9 +2,16 @@ import { CheckCircle2, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import type { ReviewOutcome, ReviewRating } from '@/api/types';
+import { EntryKind, type ReviewOutcome, type ReviewRating } from '@/api/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/auth-context';
 import { ApiError, errorMessage } from '@/lib/api-error';
@@ -20,9 +27,18 @@ const RATINGS: { rating: ReviewRating; label: string; hint: string; key: string 
   { rating: 'EASY', label: '熟练', hint: '升两级', key: '4' },
 ];
 
+/** What is reviewed: everything, only the grammar points, or only the expressions. */
+const SCOPES: { value: 'ALL' | EntryKind; label: string }[] = [
+  { value: 'ALL', label: '全部' },
+  { value: EntryKind.GRAMMAR, label: '语法点' },
+  { value: EntryKind.EXPRESSION, label: '表达' },
+];
+
 export function ReviewPage() {
   const { timezone } = useAuth();
-  const queue = useReviewQueue(20);
+  const [scope, setScope] = useState<'ALL' | EntryKind>('ALL');
+  const kind = scope === 'ALL' ? undefined : scope;
+  const queue = useReviewQueue(20, kind);
   const submit = useSubmitReview();
 
   const [cursor, setCursor] = useState(0);
@@ -48,6 +64,12 @@ export function ReviewPage() {
     setNotice(null);
     shownAt.current = Date.now();
   }, []);
+
+  // Another scope means another queue: the session starts over.
+  const changeScope = (value: string | null) => {
+    setScope(value === 'GRAMMAR' || value === 'EXPRESSION' ? value : 'ALL');
+    start();
+  };
 
   const rate = useCallback(
     (rating: ReviewRating) => {
@@ -152,6 +174,21 @@ export function ReviewPage() {
             还有 {meta.newCardsDeferred} 张新卡被每日上限挡着，明天再来
           </p>
         )}
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground">复习范围</span>
+          <Select value={scope} onValueChange={changeScope}>
+            <SelectTrigger size="sm" className="w-28" aria-label="复习范围">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SCOPES.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {notice && (
@@ -228,8 +265,14 @@ export function ReviewPage() {
           <CardContent className="flex flex-col gap-4">
             <p className="text-sm text-muted-foreground">
               {meta
-                ? `现在到期 ${meta.dueCount} 张，还有 ${meta.newCount} 张新卡没有学过。`
-                : '休息一下，记住的语法点会在该复习的时候回来。'}
+                ? scope === EntryKind.EXPRESSION
+                  ? `现在到期 ${meta.dueCount} 张表达，还有 ${meta.newCount} 张新卡没有学过。`
+                  : scope === EntryKind.GRAMMAR
+                    ? `现在到期 ${meta.dueCount} 张语法点，还有 ${meta.newCount} 张新卡没有学过。`
+                    : `现在到期 ${meta.dueCount} 张，还有 ${meta.newCount} 张新卡没有学过。`
+                : scope === EntryKind.EXPRESSION
+                  ? '休息一下，记住的表达会在该复习的时候回来。'
+                  : '休息一下，记住的语法点会在该复习的时候回来。'}
             </p>
             <div className="flex gap-2">
               <Button onClick={() => void queue.refetch().then(start)}>

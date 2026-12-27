@@ -1,4 +1,10 @@
-import type { ReviewCard, ReviewQueue, ReviewRating, SubmitReviewResponse } from './types';
+import type {
+  EntryKind,
+  ReviewCard,
+  ReviewQueue,
+  ReviewRating,
+  SubmitReviewResponse,
+} from './types';
 
 import { request } from '@/lib/api-client';
 
@@ -12,8 +18,8 @@ export const reviewApi = {
   },
 
   /** The cards to review now: the due ones first, then the new ones. */
-  queue(limit = 20): Promise<ReviewQueue> {
-    return request<ReviewQueue>('/review/queue', { query: { limit } });
+  queue(limit = 20, kind?: EntryKind): Promise<ReviewQueue> {
+    return request<ReviewQueue>('/review/queue', { query: { limit, kind } });
   },
 
   /**

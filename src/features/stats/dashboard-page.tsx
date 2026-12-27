@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import type { CategoryStat, StatsOverview } from '@/api/types';
+import { EntryKind, type CategoryStat, type FacetCount, type StatsOverview } from '@/api/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useGrammarFacets } from '@/features/grammar/grammar-queries';
 
 import { ChartCard, ForecastChart, ForecastTable, RetentionChart, RetentionTable } from './charts';
 import { useCategories, useForecast, useOverview, useRetention } from './stats-queries';
@@ -85,6 +86,18 @@ function Overview({ data }: { data: StatsOverview }) {
   );
 }
 
+/** How many entries of each kind there are. */
+function KindDistribution({ kinds }: { kinds: FacetCount[] }) {
+  const count = (kind: EntryKind) => kinds.find((item) => item.name === kind)?.count ?? 0;
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <StatTile label="语法点" value={`${count(EntryKind.GRAMMAR)} 条`} />
+      <StatTile label="表达" value={`${count(EntryKind.EXPRESSION)} 条`} />
+    </div>
+  );
+}
+
 function CategoryTable({ data }: { data: CategoryStat[] }) {
   if (data.length === 0) {
     return <p className="text-sm text-muted-foreground">还没有条目。</p>;
@@ -128,6 +141,7 @@ export function DashboardPage() {
   const forecast = useForecast(days);
   const retention = useRetention(days);
   const categories = useCategories();
+  const facets = useGrammarFacets();
 
   return (
     <div className="flex flex-col gap-6">
@@ -175,6 +189,21 @@ export function DashboardPage() {
           table={<RetentionTable data={retention.data ?? []} />}
         />
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">类型分布</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {facets.isPending ? (
+            <Skeleton className="h-20 w-full" />
+          ) : facets.isError ? (
+            <p className="text-sm text-destructive">加载失败，请刷新页面</p>
+          ) : (
+            <KindDistribution kinds={facets.data.kinds ?? []} />
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

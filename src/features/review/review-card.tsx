@@ -1,17 +1,19 @@
 import { Eye } from 'lucide-react';
 
-import type { ReviewQueueItem } from '@/api/types';
+import { EntryKind, type ReviewQueueItem } from '@/api/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Markdown } from '@/features/grammar/markdown';
-import { DifficultyBadge } from '@/features/grammar/parts';
+import { DifficultyBadge, ProficiencyBadge } from '@/features/grammar/parts';
 
 import { ReviewExercises } from './review-exercises';
 
 /**
  * One card of the session. The front shows the grammar point and nothing
- * else; the back shows everything the learner recalls it against.
+ * else; the back shows everything the learner recalls it against. An
+ * expression is the other way round: the front shows the Chinese, and the
+ * English is what the learner has to say.
  */
 export function ReviewCard({
   item,
@@ -23,6 +25,7 @@ export function ReviewCard({
   onReveal: () => void;
 }) {
   const grammar = item.grammarItem;
+  const isExpression = grammar.kind === EntryKind.EXPRESSION;
 
   return (
     <Card>
@@ -32,7 +35,11 @@ export function ReviewCard({
           <span className="rounded-md border px-2 py-0.5 text-xs text-slate-600">
             {grammar.category}
           </span>
-          <DifficultyBadge difficulty={grammar.difficulty} />
+          {isExpression ? (
+            <ProficiencyBadge proficiency={grammar.difficulty} />
+          ) : (
+            <DifficultyBadge difficulty={grammar.difficulty} />
+          )}
           {grammar.tags.map((tag) => (
             <span key={tag} className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
               {tag}
@@ -40,7 +47,14 @@ export function ReviewCard({
           ))}
         </div>
 
-        <h2 className="text-2xl font-semibold tracking-tight">{grammar.title}</h2>
+        {isExpression ? (
+          <>
+            <h2 className="text-2xl font-semibold tracking-tight">{grammar.summary}</h2>
+            <p className="text-sm text-muted-foreground">根据中文说出英文</p>
+          </>
+        ) : (
+          <h2 className="text-2xl font-semibold tracking-tight">{grammar.title}</h2>
+        )}
 
         {!revealed ? (
           <Button onClick={onReveal} className="w-fit">
@@ -49,6 +63,10 @@ export function ReviewCard({
           </Button>
         ) : (
           <div className="flex flex-col gap-4">
+            {isExpression && (
+              <p className="text-lg font-semibold tracking-tight">{grammar.title}</p>
+            )}
+
             {grammar.summary && <p className="text-sm text-muted-foreground">{grammar.summary}</p>}
 
             <Markdown>{grammar.explanation}</Markdown>

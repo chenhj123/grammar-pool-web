@@ -51,6 +51,16 @@ function mockStats() {
     http.get('/api/v1/stats/forecast', () => HttpResponse.json(forecast)),
     http.get('/api/v1/stats/retention', () => HttpResponse.json(retention)),
     http.get('/api/v1/stats/categories', () => HttpResponse.json(categories)),
+    http.get('/api/v1/grammar-items/facets', () =>
+      HttpResponse.json({
+        categories: [],
+        tags: [],
+        kinds: [
+          { name: 'GRAMMAR', count: 4 },
+          { name: 'EXPRESSION', count: 2 },
+        ],
+      }),
+    ),
   );
 }
 
@@ -98,12 +108,26 @@ describe('仪表盘', () => {
       http.get('/api/v1/stats/forecast', () => HttpResponse.json(forecast)),
       http.get('/api/v1/stats/retention', () => HttpResponse.json(retention)),
       http.get('/api/v1/stats/categories', () => HttpResponse.json(categories)),
+      http.get('/api/v1/grammar-items/facets', () =>
+        HttpResponse.json({ categories: [], tags: [], kinds: [] }),
+      ),
     );
     renderDashboard();
 
     await waitFor(() => {
       expect(screen.getAllByText('暂无').length).toBe(2);
     });
+  });
+
+  it('shows how many entries of each kind there are', async () => {
+    mockStats();
+    renderDashboard();
+
+    expect(await screen.findByText('类型分布')).toBeInTheDocument();
+    expect(await screen.findByText('语法点')).toBeInTheDocument();
+    expect(await screen.findByText('4 条')).toBeInTheDocument();
+    expect(screen.getByText('表达')).toBeInTheDocument();
+    expect(screen.getByText('2 条')).toBeInTheDocument();
   });
 
   it('offers the forecast as a table, with every value in it', async () => {

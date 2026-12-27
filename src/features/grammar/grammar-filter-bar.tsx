@@ -32,6 +32,11 @@ const SOURCES = [
   { value: 'AI_ASSISTED', label: 'AI 辅助' },
 ];
 
+const KINDS = [
+  { value: 'GRAMMAR', label: '语法点' },
+  { value: 'EXPRESSION', label: '表达' },
+];
+
 /** The value of the "no filter" option of a select. */
 const ANY = '__any__';
 
@@ -56,6 +61,7 @@ export function GrammarFilterBar({
     Boolean(query.tag) ||
     query.difficulty !== undefined ||
     Boolean(query.source) ||
+    Boolean(query.kind) ||
     Boolean(query.keyword);
 
   return (
@@ -158,6 +164,32 @@ export function GrammarFilterBar({
         </Select>
 
         <Select
+          value={query.kind ?? ANY}
+          onValueChange={(value) =>
+            onChange({
+              kind:
+                chosen(value) === ANY
+                  ? undefined
+                  : chosen(value) === 'GRAMMAR'
+                    ? 'GRAMMAR'
+                    : 'EXPRESSION',
+            })
+          }
+        >
+          <SelectTrigger className="w-28" aria-label="类型">
+            <SelectValue placeholder="类型" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ANY}>全部类型</SelectItem>
+            {KINDS.map((kind) => (
+              <SelectItem key={kind.value} value={kind.value}>
+                {kind.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
           value={query.sort ?? 'newest'}
           onValueChange={(value) =>
             onChange({ sort: chosen(value) as ListGrammarItemsQuery['sort'] })
@@ -186,6 +218,7 @@ export function GrammarFilterBar({
                 tag: undefined,
                 difficulty: undefined,
                 source: undefined,
+                kind: undefined,
               });
             }}
           >

@@ -20,6 +20,7 @@ afterAll(() => server.close());
 function makeItem(overrides: Partial<GrammarItem> = {}): GrammarItem {
   return {
     id: 'item-1',
+    kind: 'GRAMMAR',
     title: '现在完成时',
     category: '时态',
     tags: ['since', 'for'],
@@ -131,6 +132,38 @@ describe('语法条目列表', () => {
 
     await waitFor(() => {
       expect(searches.some((search) => search.includes('category=%E6%97%B6%E6%80%81'))).toBe(true);
+    });
+  });
+
+  it('filters the items by kind', async () => {
+    const searches: string[] = [];
+    server.use(
+      http.get('/api/v1/grammar-items', ({ request }) => {
+        searches.push(new URL(request.url).search);
+        return HttpResponse.json(page([]));
+      }),
+      http.get('/api/v1/grammar-items/facets', () =>
+        HttpResponse.json({
+          categories: [],
+          tags: [],
+          kinds: [
+            { name: 'GRAMMAR', count: 1 },
+            { name: 'EXPRESSION', count: 2 },
+          ],
+        }),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderList();
+
+    await screen.findByText('还没有语法条目');
+
+    await user.click(screen.getByRole('combobox', { name: '类型' }));
+    await user.click(await screen.findByRole('option', { name: '表达' }));
+
+    await waitFor(() => {
+      expect(searches.some((search) => search.includes('kind=EXPRESSION'))).toBe(true);
     });
   });
 

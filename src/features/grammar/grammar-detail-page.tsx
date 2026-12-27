@@ -1,8 +1,9 @@
-import { BookPlus, Pencil, RotateCcw, Trash2, XCircle } from 'lucide-react';
+import { BookPlus, Pencil, Plus, RotateCcw, Trash2, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { EntryKind } from '@/api/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -24,9 +25,15 @@ import { useEnrollCard, useRemoveCard, useResetCard } from '@/features/review/re
 import { errorMessage } from '@/lib/api-error';
 import { formatDateTime, formatRelative } from '@/lib/datetime';
 
-import { useDeleteGrammarItem, useGrammarItem } from './grammar-queries';
+import { useCreateGrammarItem, useDeleteGrammarItem, useGrammarItem } from './grammar-queries';
 import { Markdown } from './markdown';
-import { CardStatusBadge, DifficultyBadge, SourceBadge } from './parts';
+import {
+  CardStatusBadge,
+  DifficultyBadge,
+  KindBadge,
+  ProficiencyBadge,
+  SourceBadge,
+} from './parts';
 
 export function GrammarDetailPage() {
   const { id = '' } = useParams();
@@ -34,6 +41,7 @@ export function GrammarDetailPage() {
   const { timezone } = useAuth();
   const item = useGrammarItem(id);
   const removeItem = useDeleteGrammarItem();
+  const createExpression = useCreateGrammarItem();
   const enroll = useEnrollCard();
   const removeCard = useRemoveCard();
   const resetCard = useResetCard();
@@ -62,8 +70,49 @@ export function GrammarDetailPage() {
 
   const grammar = item.data;
   const card = grammar.reviewCard;
+  const isExpression = grammar.kind === EntryKind.EXPRESSION;
 
   const report = (cause: unknown) => setActionError(errorMessage(cause));
+
+  /**
+   * Turns an example into an entry of its own, so that the example can be
+   * learned as the expression it is.
+   */
+  const createFromExample = (example: {
+    sentence: string;
+    translation: string;
+    note: string | null;
+  }) => {
+    createExpression.mutate(
+      {
+        kind: EntryKind.EXPRESSION,
+        title: example.sentence,
+        category: grammar.category,
+        tags: grammar.tags,
+        summary: example.translation,
+        explanation: '',
+        usageNotes: '',
+        difficulty: grammar.difficulty,
+        examples: [
+          {
+            sentence: example.sentence,
+            translation: example.translation,
+            note: example.note ?? undefined,
+          },
+        ],
+        pitfalls: [],
+        source: 'MANUAL',
+        addToReview: true,
+      },
+      {
+        onSuccess: (created) => {
+          toast.success('表达条目已创建');
+          navigate(`/grammar/${created.id}`);
+        },
+        onError: report,
+      },
+    );
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -71,10 +120,15 @@ export function GrammarDetailPage() {
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">{grammar.title}</h1>
           <div className="flex flex-wrap items-center gap-1.5">
+            <KindBadge kind={grammar.kind} />
             <span className="rounded-md border px-2 py-0.5 text-xs text-slate-600">
               {grammar.category}
             </span>
-            <DifficultyBadge difficulty={grammar.difficulty} />
+            {isExpression ? (
+              <ProficiencyBadge proficiency={grammar.difficulty} />
+            ) : (
+              <DifficultyBadge difficulty={grammar.difficulty} />
+            )}
             <SourceBadge source={grammar.source} />
             {card && <CardStatusBadge status={card.status} />}
           </div>
@@ -199,7 +253,7 @@ export function GrammarDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">摘要</CardTitle>
+          <CardTitle className="text-base">{isExpression ? '中文释义' : '摘要'}</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-sm leading-relaxed">{grammar.summary}</p>
@@ -208,7 +262,7 @@ export function GrammarDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">讲解</CardTitle>
+          <CardTitle className="text-base">{isExpression ? '补充讲解' : '讲解'}</CardTitle>
         </CardHeader>
         <CardContent>
           <Markdown>{grammar.explanation}</Markdown>
@@ -218,7 +272,7 @@ export function GrammarDetailPage() {
       {grammar.usageNotes && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">用法说明</CardTitle>
+            <CardTitle className="text-base">{isExpression ? '搭配说明' : '用法说明'}</CardTitle>
           </CardHeader>
           <CardContent>
             <Markdown>{grammar.usageNotes}</Markdown>
@@ -239,6 +293,17 @@ export function GrammarDetailPage() {
               <p className="font-medium">{example.sentence}</p>
               <p className="text-sm text-muted-foreground">{example.translation}</p>
               {example.note && <p className="text-xs text-muted-foreground/80">{example.note}</p>}
+              <div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={createExpression.isPending}
+                  onClick={() => createFromExample(example)}
+                >
+                  <Plus className="size-4" />
+                  创建表达条目
+                </Button>
+              </div>
             </div>
           ))}
         </CardContent>

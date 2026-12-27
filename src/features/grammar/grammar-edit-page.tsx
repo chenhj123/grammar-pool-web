@@ -12,6 +12,7 @@ import { useGrammarItem, useUpdateGrammarItem } from './grammar-queries';
 /** The item as the form holds it: the empty strings of the API become ''. */
 function toFormValues(item: GrammarItem): GrammarFormValues {
   return {
+    kind: item.kind,
     title: item.title,
     category: item.category,
     tags: item.tags,
@@ -46,6 +47,7 @@ export function GrammarEditPage() {
       {
         id,
         input: {
+          kind: values.kind,
           title: values.title,
           category: values.category,
           tags: values.tags,
