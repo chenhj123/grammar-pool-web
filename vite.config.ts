@@ -14,6 +14,9 @@ export default defineConfig({
     },
   },
   server: {
+    // `host: true` → Vite 监听 0.0.0.0，局域网里的其他电脑可以用
+    // http://<本机IP>:5173 直接打开这个站点（默认只监听 localhost，外部访问不了）。
+    host: true,
     proxy: {
       // The backend's `CORS_ORIGINS` is empty, so the browser calls it
       // through this proxy in development instead of reaching it directly.
