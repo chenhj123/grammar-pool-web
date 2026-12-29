@@ -13,7 +13,7 @@ export function useGrammarFacets() {
   return useQuery({
     queryKey: grammarKeys.facets(),
     queryFn: () => grammarApi.facets(),
-    // The categories and tags change only when an item does.
+    // The categories change only when an item does.
     staleTime: 5 * 60_000,
   });
 }
@@ -62,45 +62,6 @@ export function useDeleteGrammarItem() {
     onSuccess: (_answer, id) => {
       queryClient.removeQueries({ queryKey: grammarKeys.detail(id) });
       void queryClient.invalidateQueries({ queryKey: grammarKeys.all });
-    },
-  });
-}
-
-/**
- * Imports items from a file. The rows that do not fit are reported, not
- * refused: the rest are imported.
- */
-export function useImportGrammarItems() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      file,
-      format,
-      addToReview,
-    }: {
-      file: File;
-      format: 'json' | 'csv';
-      addToReview: boolean;
-    }) => grammarApi.import(file, format, addToReview),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: grammarKeys.all });
-    },
-  });
-}
-
-/** Downloads every item as a file. */
-export function useExportGrammarItems() {
-  return useMutation({
-    mutationFn: (format: 'json' | 'csv') => grammarApi.export(format),
-    onSuccess: ({ blob, filename }) => {
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
     },
   });
 }

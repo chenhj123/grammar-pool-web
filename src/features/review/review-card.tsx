@@ -5,7 +5,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Markdown } from '@/features/grammar/markdown';
-import { DifficultyBadge, ProficiencyBadge } from '@/features/grammar/parts';
 
 import { ReviewExercises } from './review-exercises';
 
@@ -35,16 +34,6 @@ export function ReviewCard({
           <span className="rounded-md border px-2 py-0.5 text-xs text-slate-600">
             {grammar.category}
           </span>
-          {isExpression ? (
-            <ProficiencyBadge proficiency={grammar.difficulty} />
-          ) : (
-            <DifficultyBadge difficulty={grammar.difficulty} />
-          )}
-          {grammar.tags.map((tag) => (
-            <span key={tag} className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
-              {tag}
-            </span>
-          ))}
         </div>
 
         {isExpression ? (

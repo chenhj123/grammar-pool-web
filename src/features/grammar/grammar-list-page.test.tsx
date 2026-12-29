@@ -23,11 +23,9 @@ function makeItem(overrides: Partial<GrammarItem> = {}): GrammarItem {
     kind: 'GRAMMAR',
     title: '现在完成时',
     category: '时态',
-    tags: ['since', 'for'],
     summary: '表示过去发生的动作对现在造成的影响。',
     explanation: '结构是 have/has 加过去分词。',
     usageNotes: '',
-    difficulty: 3,
     source: 'MANUAL',
     examples: [],
     pitfalls: [],
@@ -69,15 +67,7 @@ function renderList(initialPath = '/grammar') {
 
 describe('语法条目列表', () => {
   it('shows the items the API answers with', async () => {
-    server.use(
-      http.get('/api/v1/grammar-items', () => HttpResponse.json(page([makeItem()]))),
-      http.get('/api/v1/grammar-items/facets', () =>
-        HttpResponse.json({
-          categories: [{ name: '时态', count: 1 }],
-          tags: [{ name: 'since', count: 1 }],
-        }),
-      ),
-    );
+    server.use(http.get('/api/v1/grammar-items', () => HttpResponse.json(page([makeItem()]))));
 
     renderList();
 
@@ -93,45 +83,41 @@ describe('语法条目列表', () => {
         search = new URL(request.url).search;
         return HttpResponse.json(page([]));
       }),
-      http.get('/api/v1/grammar-items/facets', () =>
-        HttpResponse.json({ categories: [], tags: [] }),
-      ),
     );
 
-    renderList('/grammar?category=%E6%97%B6%E6%80%81&difficulty=3&sort=title');
+    renderList('/grammar?category=%E6%97%B6%E6%80%81&kind=EXPRESSION&sort=title');
 
     await waitFor(() => {
       expect(search).toContain('category=%E6%97%B6%E6%80%81');
     });
-    expect(search).toContain('difficulty=3');
+    expect(search).toContain('kind=EXPRESSION');
     expect(search).toContain('sort=title');
   });
 
-  it('asks the API for the items again when a filter changes', async () => {
+  it('filters the items by the category of a card, and clears it again', async () => {
     const searches: string[] = [];
     server.use(
       http.get('/api/v1/grammar-items', ({ request }) => {
         searches.push(new URL(request.url).search);
-        return HttpResponse.json(page([]));
+        return HttpResponse.json(page([makeItem()]));
       }),
-      http.get('/api/v1/grammar-items/facets', () =>
-        HttpResponse.json({
-          categories: [{ name: '时态', count: 1 }],
-          tags: [],
-        }),
-      ),
     );
 
     const user = userEvent.setup();
     renderList();
 
-    await screen.findByText('还没有语法条目');
+    await screen.findByText('现在完成时');
 
-    await user.click(screen.getByRole('combobox', { name: '分类' }));
-    await user.click(await screen.findByRole('option', { name: '时态（1）' }));
+    await user.click(screen.getByRole('button', { name: '时态' }));
 
     await waitFor(() => {
       expect(searches.some((search) => search.includes('category=%E6%97%B6%E6%80%81'))).toBe(true);
+    });
+
+    await user.click(await screen.findByRole('button', { name: /分类：时态/ }));
+
+    await waitFor(() => {
+      expect(searches.at(-1)).not.toContain('category=');
     });
   });
 
@@ -142,16 +128,6 @@ describe('语法条目列表', () => {
         searches.push(new URL(request.url).search);
         return HttpResponse.json(page([]));
       }),
-      http.get('/api/v1/grammar-items/facets', () =>
-        HttpResponse.json({
-          categories: [],
-          tags: [],
-          kinds: [
-            { name: 'GRAMMAR', count: 1 },
-            { name: 'EXPRESSION', count: 2 },
-          ],
-        }),
-      ),
     );
 
     const user = userEvent.setup();
@@ -159,8 +135,7 @@ describe('语法条目列表', () => {
 
     await screen.findByText('还没有语法条目');
 
-    await user.click(screen.getByRole('combobox', { name: '类型' }));
-    await user.click(await screen.findByRole('option', { name: '表达' }));
+    await user.click(screen.getByRole('button', { name: '表达' }));
 
     await waitFor(() => {
       expect(searches.some((search) => search.includes('kind=EXPRESSION'))).toBe(true);
@@ -174,9 +149,6 @@ describe('语法条目列表', () => {
         searches.push(new URL(request.url).search);
         return HttpResponse.json(page([]));
       }),
-      http.get('/api/v1/grammar-items/facets', () =>
-        HttpResponse.json({ categories: [], tags: [] }),
-      ),
     );
 
     const user = userEvent.setup();

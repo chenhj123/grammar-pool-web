@@ -18,10 +18,15 @@ import { useAuth } from '@/features/auth/auth-context';
 
 import { GrammarFilterBar } from './grammar-filter-bar';
 import { useGrammarItems } from './grammar-queries';
-import { ImportExportActions } from './import-export-actions';
-import { CardStatusBadge, DifficultyBadge, KindBadge, SourceBadge } from './parts';
+import { CardStatusBadge, KindBadge, SourceBadge } from './parts';
 
 const PAGE_SIZES = [20, 50, 100];
+
+const SORTS = [
+  { value: 'newest', label: '最新录入' },
+  { value: 'oldest', label: '最早录入' },
+  { value: 'title', label: '按标题' },
+];
 
 function readQuery(searchParams: URLSearchParams): ListGrammarItemsQuery {
   const number = (key: string): number | undefined => {
@@ -31,7 +36,6 @@ function readQuery(searchParams: URLSearchParams): ListGrammarItemsQuery {
     return Number.isFinite(value) ? value : undefined;
   };
 
-  const source = searchParams.get('source');
   const sort = searchParams.get('sort');
   const kind = searchParams.get('kind');
 
@@ -40,9 +44,6 @@ function readQuery(searchParams: URLSearchParams): ListGrammarItemsQuery {
     pageSize: number('pageSize') ?? 20,
     keyword: searchParams.get('keyword') || undefined,
     category: searchParams.get('category') || undefined,
-    tag: searchParams.get('tag') || undefined,
-    difficulty: number('difficulty'),
-    source: source === 'MANUAL' || source === 'AI_ASSISTED' ? source : undefined,
     kind: kind === 'GRAMMAR' || kind === 'EXPRESSION' ? kind : undefined,
     sort: sort === 'oldest' || sort === 'title' ? sort : 'newest',
   };
@@ -93,12 +94,6 @@ export function GrammarListPage() {
 
       <GrammarFilterBar query={query} onChange={update} />
 
-      <Card>
-        <CardContent className="pt-6">
-          <ImportExportActions />
-        </CardContent>
-      </Card>
-
       {items.isPending ? (
         <div className="flex flex-col gap-3">
           {Array.from({ length: 5 }, (_, index) => (
@@ -140,8 +135,14 @@ export function GrammarListPage() {
                   </Link>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <KindBadge kind={item.kind} />
-                    <Badgeish>{item.category}</Badgeish>
-                    <DifficultyBadge difficulty={item.difficulty} />
+                    <button
+                      type="button"
+                      title="只看这个分类"
+                      className="cursor-pointer rounded-md border px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-50"
+                      onClick={() => update({ category: item.category })}
+                    >
+                      {item.category}
+                    </button>
                     <SourceBadge source={item.source} />
                     {item.reviewCard && <CardStatusBadge status={item.reviewCard.status} />}
                   </div>
@@ -150,15 +151,6 @@ export function GrammarListPage() {
                 <p className="line-clamp-2 text-sm text-muted-foreground">{item.summary}</p>
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  {item.tags.length > 0 && (
-                    <span className="flex flex-wrap gap-1">
-                      {item.tags.map((tag) => (
-                        <span key={tag} className="rounded bg-slate-100 px-1.5 py-0.5">
-                          {tag}
-                        </span>
-                      ))}
-                    </span>
-                  )}
                   <span>更新于 {formatRelative(item.updatedAt, timezone)}</span>
                   {item.reviewCard && (
                     <span>下次复习 {formatRelative(item.reviewCard.nextReviewAt, timezone)}</span>
@@ -172,7 +164,7 @@ export function GrammarListPage() {
 
       {items.data && items.data.total > 0 && (
         <div className="flex items-center justify-between gap-4 text-sm">
-          <div className="flex items-center gap-2 text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
             <span>
               第 {page} / {Math.max(totalPages, 1)} 页
             </span>
@@ -187,6 +179,23 @@ export function GrammarListPage() {
                 {PAGE_SIZES.map((size) => (
                   <SelectItem key={size} value={String(size)}>
                     每页 {size} 条
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={query.sort ?? 'newest'}
+              onValueChange={(value) =>
+                update({ sort: (value ?? 'newest') as ListGrammarItemsQuery['sort'] })
+              }
+            >
+              <SelectTrigger size="sm" className="w-28" aria-label="排序">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SORTS.map((sort) => (
+                  <SelectItem key={sort.value} value={sort.value}>
+                    {sort.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -215,9 +224,4 @@ export function GrammarListPage() {
       )}
     </div>
   );
-}
-
-/** A plain tag for the category of an item. */
-function Badgeish({ children }: { children: string }) {
-  return <span className="rounded-md border px-2 py-0.5 text-xs text-slate-600">{children}</span>;
 }

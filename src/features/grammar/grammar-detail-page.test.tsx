@@ -25,11 +25,9 @@ const item = {
   kind: 'GRAMMAR' as const,
   title: '现在完成时',
   category: '时态',
-  tags: ['since'],
   summary: '表示过去发生的动作对现在造成的影响。',
   explanation: '结构是 **have/has** 加过去分词。',
   usageNotes: '常和 since、for 一起用。',
-  difficulty: 3,
   source: 'MANUAL' as const,
   examples: [
     {
@@ -193,7 +191,7 @@ describe('语法条目详情', () => {
     expect(sent.title).toBe('I have been here.');
     expect(sent.summary).toBe('我一直在这儿。');
     expect(sent.category).toBe('时态');
-    expect(sent.tags).toEqual(['since']);
+    expect(sent).not.toHaveProperty('tags');
     expect(sent.addToReview).toBe(true);
     expect(sent.examples).toEqual([
       { sentence: 'I have been here.', translation: '我一直在这儿。', note: '注意现在时' },

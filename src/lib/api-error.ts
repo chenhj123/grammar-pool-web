@@ -63,9 +63,6 @@ const MESSAGES: Record<string, string> = {
 
   // Grammar items
   GRAMMAR_ITEM_NOT_FOUND: '语法条目不存在',
-  IMPORT_INVALID_JSON: '文件不是合法的 JSON',
-  IMPORT_INVALID_CSV: '文件不是合法的 CSV',
-  IMPORT_TOO_LARGE: '一次导入的条目太多',
 
   // Review
   CARD_NOT_FOUND: '复习卡片不存在',

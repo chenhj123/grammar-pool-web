@@ -27,13 +27,7 @@ import { formatDateTime, formatRelative } from '@/lib/datetime';
 
 import { useCreateGrammarItem, useDeleteGrammarItem, useGrammarItem } from './grammar-queries';
 import { Markdown } from './markdown';
-import {
-  CardStatusBadge,
-  DifficultyBadge,
-  KindBadge,
-  ProficiencyBadge,
-  SourceBadge,
-} from './parts';
+import { CardStatusBadge, KindBadge, SourceBadge } from './parts';
 
 export function GrammarDetailPage() {
   const { id = '' } = useParams();
@@ -88,11 +82,9 @@ export function GrammarDetailPage() {
         kind: EntryKind.EXPRESSION,
         title: example.sentence,
         category: grammar.category,
-        tags: grammar.tags,
         summary: example.translation,
         explanation: '',
         usageNotes: '',
-        difficulty: grammar.difficulty,
         examples: [
           {
             sentence: example.sentence,
@@ -124,23 +116,9 @@ export function GrammarDetailPage() {
             <span className="rounded-md border px-2 py-0.5 text-xs text-slate-600">
               {grammar.category}
             </span>
-            {isExpression ? (
-              <ProficiencyBadge proficiency={grammar.difficulty} />
-            ) : (
-              <DifficultyBadge difficulty={grammar.difficulty} />
-            )}
             <SourceBadge source={grammar.source} />
             {card && <CardStatusBadge status={card.status} />}
           </div>
-          {grammar.tags.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {grammar.tags.map((tag) => (
-                <span key={tag} className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
-                  {tag}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

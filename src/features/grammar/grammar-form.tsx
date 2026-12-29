@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronDown, ChevronUp, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -11,13 +11,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useSuggestGrammar } from '@/features/ai/ai-queries';
 import { AiPending } from '@/features/ai/ai-pending';
@@ -25,23 +18,7 @@ import { useElapsed } from '@/features/ai/use-elapsed';
 import { errorMessage, isAbortError } from '@/lib/api-error';
 
 import { grammarFormSchema, type GrammarFormInput, type GrammarFormValues } from './grammar-schema';
-
-const DIFFICULTIES = [
-  { value: '1', label: '1 · 入门' },
-  { value: '2', label: '2 · 基础' },
-  { value: '3', label: '3 · 中等' },
-  { value: '4', label: '4 · 较难' },
-  { value: '5', label: '5 · 高级' },
-];
-
-/** The same scale, read as how well the learner knows the expression. */
-const PROFICIENCIES = [
-  { value: '1', label: '1 · 生疏' },
-  { value: '2', label: '2 · 一般' },
-  { value: '3', label: '3 · 熟悉' },
-  { value: '4', label: '4 · 熟练' },
-  { value: '5', label: '5 · 精通' },
-];
+import { useGrammarFacets } from './grammar-queries';
 
 /** What the fields of a kind are called, and what they are for. */
 const KIND_COPY: Record<
@@ -58,7 +35,6 @@ const KIND_COPY: Record<
     explanationPlaceholder: string;
     usageLabel: string;
     usagePlaceholder: string;
-    difficultyLabel: string;
   }
 > = {
   GRAMMAR: {
@@ -73,7 +49,6 @@ const KIND_COPY: Record<
     explanationPlaceholder: '这个结构是什么意思、怎么构成、和哪些形式容易混。\n\n支持 Markdown。',
     usageLabel: '用法说明（Markdown，可选）',
     usagePlaceholder: '语体、时间标志、固定搭配、不要这样用。',
-    difficultyLabel: '难度',
   },
   EXPRESSION: {
     titleLabel: '英文表达',
@@ -87,83 +62,12 @@ const KIND_COPY: Record<
     explanationPlaceholder: '这个表达的来源、用法细节。\n\n可以留空。',
     usageLabel: '搭配说明（Markdown，可选）',
     usagePlaceholder: '语域、近义辨析、常见搭配。',
-    difficultyLabel: '熟练度',
   },
 };
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return <p className="text-sm text-destructive">{message}</p>;
-}
-
-/** A list of short labels, added one at a time. */
-function TagInput({
-  value,
-  onChange,
-  error,
-}: {
-  value: string[];
-  onChange: (tags: string[]) => void;
-  error?: string;
-}) {
-  const [draft, setDraft] = useState('');
-
-  const add = () => {
-    const tag = draft.trim();
-    if (!tag) return;
-    if (value.includes(tag)) {
-      setDraft('');
-      return;
-    }
-    onChange([...value, tag]);
-    setDraft('');
-  };
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
-        <Input
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              // The tag is added here, not by submitting the form.
-              event.preventDefault();
-              add();
-            }
-          }}
-          placeholder="输入标签后回车"
-          aria-label="添加标签"
-        />
-        <Button type="button" variant="outline" onClick={add}>
-          <Plus className="size-4" />
-          添加
-        </Button>
-      </div>
-
-      {value.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {value.map((tag) => (
-            <span
-              key={tag}
-              className="flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-sm"
-            >
-              {tag}
-              <button
-                type="button"
-                aria-label={`删除标签 ${tag}`}
-                className="text-muted-foreground hover:text-slate-900"
-                onClick={() => onChange(value.filter((item) => item !== tag))}
-              >
-                <X className="size-3.5" />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-      <FieldError message={error} />
-    </div>
-  );
 }
 
 /**
@@ -246,8 +150,7 @@ export function GrammarForm({
 
   const examples = useFieldArray({ control, name: 'examples' });
   const pitfalls = useFieldArray({ control, name: 'pitfalls' });
-  const tags = watch('tags');
-  const difficulty = watch('difficulty');
+  const facets = useGrammarFacets();
   const kind = watch('kind') ?? EntryKind.GRAMMAR;
   const isExpression = kind === EntryKind.EXPRESSION;
   const copy = KIND_COPY[kind];
@@ -311,11 +214,9 @@ export function GrammarForm({
             ...getValues(),
             title,
             category: suggestion.category,
-            tags: suggestion.tags,
             summary: suggestion.summary,
             explanation: suggestion.explanation,
             usageNotes: suggestion.usageNotes,
-            difficulty: suggestion.difficulty,
             examples: suggestion.examples.map((example) => ({
               sentence: example.sentence,
               translation: example.translation,
@@ -428,47 +329,22 @@ export function GrammarForm({
             </div>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="category">{copy.categoryLabel}</Label>
-              <Input
-                id="category"
-                placeholder={copy.categoryPlaceholder}
-                {...register('category')}
-                aria-invalid={Boolean(errors.category)}
-              />
-              <FieldError message={errors.category?.message} />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="difficulty">{copy.difficultyLabel}</Label>
-              <Select
-                value={String(difficulty)}
-                onValueChange={(value) =>
-                  setValue('difficulty', Number(value), { shouldValidate: true })
-                }
-              >
-                <SelectTrigger id="difficulty" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(isExpression ? PROFICIENCIES : DIFFICULTIES).map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
           <div className="flex flex-col gap-2">
-            <Label>标签</Label>
-            <TagInput
-              value={tags}
-              onChange={(next) => setValue('tags', next, { shouldValidate: true })}
-              error={errors.tags?.message}
+            <Label htmlFor="category">{copy.categoryLabel}</Label>
+            <Input
+              id="category"
+              list="category-options"
+              placeholder={copy.categoryPlaceholder}
+              {...register('category')}
+              aria-invalid={Boolean(errors.category)}
             />
+            <datalist id="category-options">
+              {facets.data?.categories.map((category) => (
+                <option key={category.name} value={category.name} />
+              ))}
+            </datalist>
+            <p className="text-xs text-muted-foreground">从已有分类里选，也可以输入新的。</p>
+            <FieldError message={errors.category?.message} />
           </div>
 
           <div className="flex flex-col gap-2">

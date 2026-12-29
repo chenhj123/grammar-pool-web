@@ -100,13 +100,11 @@ export interface GrammarItem {
   kind: EntryKind;
   title: string;
   category: string;
-  tags: string[];
   summary: string;
   /** Markdown. */
   explanation: string;
   /** Markdown. */
   usageNotes: string;
-  difficulty: number;
   source: GrammarSource;
   examples: GrammarExample[];
   pitfalls: GrammarPitfall[];
@@ -122,19 +120,7 @@ export interface FacetCount {
 
 export interface GrammarFacets {
   categories: FacetCount[];
-  tags: FacetCount[];
   kinds: FacetCount[];
-}
-
-export interface ImportFailure {
-  /** 1-based position of the row in the file. */
-  row: number;
-  message: string;
-}
-
-export interface ImportResult {
-  imported: number;
-  failed: ImportFailure[];
 }
 
 /* ---------- Review ---------- */
@@ -156,11 +142,9 @@ export interface ReviewGrammarItem {
   kind: EntryKind;
   title: string;
   category: string;
-  tags: string[];
   summary: string;
   explanation: string;
   usageNotes: string;
-  difficulty: number;
   examples: GrammarExample[];
   pitfalls: GrammarPitfall[];
 }
@@ -304,11 +288,9 @@ export interface NotificationSettings {
 /** What `POST /ai/grammar-suggestions` answers: a grammar item without its title. */
 export interface GrammarSuggestion {
   category: string;
-  tags: string[];
   summary: string;
   explanation: string;
   usageNotes: string;
-  difficulty: number;
   examples: { sentence: string; translation: string; note?: string }[];
   pitfalls: { wrong: string; correct: string; explanation?: string }[];
 }

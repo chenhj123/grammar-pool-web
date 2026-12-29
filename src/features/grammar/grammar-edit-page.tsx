@@ -15,11 +15,9 @@ function toFormValues(item: GrammarItem): GrammarFormValues {
     kind: item.kind,
     title: item.title,
     category: item.category,
-    tags: item.tags,
     summary: item.summary,
     explanation: item.explanation,
     usageNotes: item.usageNotes,
-    difficulty: item.difficulty,
     examples: item.examples.map((example) => ({
       sentence: example.sentence,
       translation: example.translation,
@@ -50,11 +48,9 @@ export function GrammarEditPage() {
           kind: values.kind,
           title: values.title,
           category: values.category,
-          tags: values.tags,
           summary: values.summary,
           explanation: values.explanation,
           usageNotes: values.usageNotes,
-          difficulty: values.difficulty,
           // The two lists are replaced as a whole when they are sent, so
           // they are sent complete.
           examples: values.examples.map((example) => ({

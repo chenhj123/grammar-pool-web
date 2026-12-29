@@ -26,11 +26,9 @@ const item = {
   kind: 'GRAMMAR' as const,
   title: '现在完成时',
   category: '时态',
-  tags: ['since'],
   summary: '表示过去发生的动作对现在造成的影响。',
   explanation: '结构是 **have/has** 加过去分词。',
   usageNotes: '常和 since、for 一起用。',
-  difficulty: 3,
   source: 'MANUAL' as const,
   examples: [
     { id: 'ex-1', sentence: 'I have been here.', translation: '我一直在这儿。', note: null },
@@ -103,7 +101,6 @@ describe('新建条目', () => {
     const sent = body as unknown as Record<string, unknown>;
     expect(sent.title).toBe('现在完成时');
     expect(sent.category).toBe('时态');
-    expect(sent.difficulty).toBe(3);
     expect(sent.addToReview).toBe(true);
     expect(sent.source).toBe('MANUAL');
     // An empty note is left out rather than sent as an empty string.
@@ -130,33 +127,6 @@ describe('新建条目', () => {
 
     expect(await screen.findByText('标题不能为空')).toBeInTheDocument();
     expect(called).toBe(false);
-  });
-
-  it('adds a tag and keeps it in the request', async () => {
-    let body: Record<string, unknown> | null = null;
-    server.use(
-      http.post('/api/v1/grammar-items', async ({ request }) => {
-        body = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json(item, { status: 201 });
-      }),
-    );
-
-    const user = userEvent.setup();
-    renderPage(<GrammarCreatePage />, '/grammar/new');
-
-    await user.type(screen.getByLabelText('标题'), '现在完成时');
-    await user.type(screen.getByLabelText('分类'), '时态');
-    await user.type(screen.getByLabelText('摘要'), '摘要');
-    await user.type(screen.getByLabelText('讲解（Markdown）'), '讲解');
-    await user.type(screen.getByLabelText('添加标签'), 'since');
-    await user.click(screen.getByRole('button', { name: '添加' }));
-
-    await user.click(screen.getByRole('button', { name: '保存' }));
-
-    await waitFor(() => {
-      expect(body).not.toBeNull();
-    });
-    expect((body as unknown as Record<string, unknown>).tags).toEqual(['since']);
   });
 
   it('refuses a grammar point without an explanation', async () => {

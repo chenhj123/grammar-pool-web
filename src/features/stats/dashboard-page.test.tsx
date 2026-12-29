@@ -54,7 +54,6 @@ function mockStats() {
     http.get('/api/v1/grammar-items/facets', () =>
       HttpResponse.json({
         categories: [],
-        tags: [],
         kinds: [
           { name: 'GRAMMAR', count: 4 },
           { name: 'EXPRESSION', count: 2 },
@@ -109,7 +108,7 @@ describe('仪表盘', () => {
       http.get('/api/v1/stats/retention', () => HttpResponse.json(retention)),
       http.get('/api/v1/stats/categories', () => HttpResponse.json(categories)),
       http.get('/api/v1/grammar-items/facets', () =>
-        HttpResponse.json({ categories: [], tags: [], kinds: [] }),
+        HttpResponse.json({ categories: [], kinds: [] }),
       ),
     );
     renderDashboard();
